@@ -308,7 +308,7 @@ std::tuple<intel_npu::Config, bool> autoDetectBatchedModelIfPossible(const std::
                 autoDebatcherOptions->injectInto(config.get<intel_npu::BATCH_COMPILER_MODE_SETTINGS>());
 
         intel_npu::Config newConfig = config;
-        newConfig.update(toUpdate, intel_npu::OptionMode::CompileTime);
+        newConfig.update(toUpdate);
         return newConfig;
     };
 

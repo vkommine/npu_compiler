@@ -49,6 +49,10 @@ void vpux::IE::arch50xx::buildLowPrecisionPipeline(mlir::OpPassManager& pm, cons
                                                                       log));
     }
 
+    // Run FuseFakeQuantizeConvert BEFORE SplitFakeQuantPass so we see the raw
+    // IE.FakeQuantize -> IE.Convert(si8) pattern (SplitFakeQuant replaces FQ
+    // with Q+QCast+DQ, making the pattern invisible to later passes).
+    pm.addPass(IE::createFuseFakeQuantizeConvertPass(log));
     pm.addPass(IE::createSplitFakeQuantPass(log));
 
     pm.addPass(mlir::createCanonicalizerPass());  // Note: folds constants before convert-to-dequantize
@@ -115,6 +119,17 @@ void vpux::IE::arch50xx::buildLowPrecisionPipeline(mlir::OpPassManager& pm, cons
     pm.addPass(IE::createDequantizeConstPass(options.runtimeDequantizationLimit,
                                              isOptionEnabled(options.enableRuntimeDequant), log));
     pm.addPass(IE::createOptimizePrecisionAcrossFunctionCallsPass(log));
+
+    // Fuse FakeQuantize(levels=256,per-tensor,FP32)->Convert(i8) into QuantizeOp so that
+    // ConvertQuantizeOpsToNceOps can lower it to a DPU NCE eltwise with I8 output,
+    // eliminating the Shave Convert SW kernel.
+    // Note: at this point the FQ has already been split by SplitFakeQuantPass so
+    // this pass is a no-op; the effective FuseFakeQuantizeConvert runs earlier.
+    pm.addPass(IE::createFuseFakeQuantizeConvertPass(log));
+
+    // Unconditionally lower any QuantizeOp(x_f16) to NCE eltwise so that
+    // the FuseFakeQuantizeConvert output is handled even when the runtime option is off.
+    pm.addPass(IE::createConvertQuantizeOpsToNceOpsPass(log));
 
     // E#176434: remove option
     if (options.enableConvertQuantizeOpsToNceOps) {

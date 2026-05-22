@@ -46,6 +46,7 @@ std::unique_ptr<mlir::Pass> createLoggingWeightsQuantFusedIntoTaskPass(Logger lo
 std::unique_ptr<mlir::Pass> createInsertIdentityPoolBeforeOpPass(Logger log = Logger::global());
 std::unique_ptr<mlir::Pass> createPropagateExpandPass(Logger log = Logger::global());
 std::unique_ptr<mlir::Pass> createFuseReordersPass(Logger log = Logger::global());
+std::unique_ptr<mlir::Pass> createFuseFakeQuantizeConvertPass(Logger log = Logger::global());
 std::unique_ptr<mlir::Pass> createFuseStaticScalePass(Logger log = Logger::global());
 std::unique_ptr<mlir::Pass> createConvertSubGRUSequenceToConvPass(Logger log = Logger::global());
 std::unique_ptr<mlir::Pass> createFuseOutstandingDequant(Logger log = Logger::global());

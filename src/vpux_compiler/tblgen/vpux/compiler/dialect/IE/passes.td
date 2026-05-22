@@ -472,6 +472,28 @@ def FuseSoftmax : PassBase<"fuse-softmax", "vpux::FunctionPass"> {
 }
 
 //
+//
+// FuseFakeQuantizeConvert
+//
+
+def FuseFakeQuantizeConvert : PassBase<"fuse-fake-quantize-convert", "vpux::FunctionPass"> {
+    let summary = "Fuse FakeQuantize(levels=256,per-tensor)->Convert(i8) into QuantizeOp";
+
+    let description = [{
+        Matches IE.FakeQuantize(levels=256, per-tensor, FP32) -> IE.Convert(i8) and replaces
+        with IE.QuantizeOp(!quant.uniform<si8:f32, scale:zero_point>) + IE.QuantizeCastOp(->i8).
+        This allows ConvertQuantizeOpsToNceOps to route the quantization to a DPU NCE eltwise
+        (Add) with I8 output, eliminating the Shave Convert SW kernel.
+    }];
+
+    let constructor = "vpux::IE::createFuseFakeQuantizeConvertPass()";
+
+    let dependentDialects = [
+        "vpux::IE::IEDialect"
+    ];
+}
+
+//
 // FuseSoftMaxConvert
 //
 
