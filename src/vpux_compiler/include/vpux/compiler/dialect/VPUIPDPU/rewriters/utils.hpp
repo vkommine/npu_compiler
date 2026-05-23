@@ -94,13 +94,28 @@ SmallVector<DataType> getZeroPoints(mlir::Type type) {
     static_assert(std::is_integral<DataType>::value, "DataType must be an integer type");
     SmallVector<DataType> quantZeroPoints;
 
+    // For unsigned DataType (e.g. uint8_t), signed quantized types (e.g. si8) carry
+    // negative zero-points that are valid in two's complement but out of range for
+    // checked_cast. Re-interpret via the signed counterpart so the bit-pattern is
+    // preserved (e.g. si8 zp=-128 → uint8_t(128) = 0x80).
+    auto castZP = [](int64_t zp, bool isSigned) -> DataType {
+        if constexpr (std::is_unsigned_v<DataType>) {
+            if (isSigned) {
+                using SType = std::make_signed_t<DataType>;
+                return static_cast<DataType>(static_cast<SType>(zp));
+            }
+        }
+        return checked_cast<DataType>(zp);
+    };
+
     if (const auto uniformQuantType = mlir::dyn_cast<mlir::quant::UniformQuantizedType>(type)) {
-        quantZeroPoints.push_back(checked_cast<DataType>(uniformQuantType.getZeroPoint()));
+        quantZeroPoints.push_back(castZP(uniformQuantType.getZeroPoint(), uniformQuantType.isSigned()));
     } else if (const auto uniformQuantPerAxisType = mlir::dyn_cast<mlir::quant::UniformQuantizedPerAxisType>(type)) {
         auto zp = uniformQuantPerAxisType.getZeroPoints();
         quantZeroPoints.resize(zp.size());
-        std::transform(zp.begin(), zp.end(), quantZeroPoints.begin(), [](int64_t a) {
-            return checked_cast<DataType>(a);
+        const bool isSigned = uniformQuantPerAxisType.isSigned();
+        std::transform(zp.begin(), zp.end(), quantZeroPoints.begin(), [isSigned, &castZP](int64_t a) {
+            return castZP(a, isSigned);
         });
     } else {
         quantZeroPoints.push_back(0);

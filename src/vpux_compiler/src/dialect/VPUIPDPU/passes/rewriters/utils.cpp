@@ -124,7 +124,16 @@ mlir::Type getBaseType(mlir::Type type, bool isPalletModeEnabled) {
 mlir::LogicalResult getQuantConfig(const Logger&, mlir::Type type, SmallVector<int64_t>& quantMult,
                                    SmallVector<int64_t>& quantShift, SmallVector<uint8_t>& quantZero) {
     if (const auto qType = mlir::dyn_cast<mlir::quant::UniformQuantizedType>(type)) {
-        quantZero.push_back(checked_cast<uint8_t>(qType.getZeroPoint()));
+        {
+            // For signed storage types (e.g. si8), zp is in [-128,127].
+            // Hardware PPE stores zp as uint8: reinterpret via int8 bit pattern.
+            auto rawZp = qType.getZeroPoint();
+            if (qType.isSigned()) {
+                quantZero.push_back(static_cast<uint8_t>(static_cast<int8_t>(rawZp)));
+            } else {
+                quantZero.push_back(checked_cast<uint8_t>(rawZp));
+            }
+        }
         const auto scaleApproximation = QuantizationApproximation(qType.getScale());
         quantMult.push_back(scaleApproximation.mult());
         quantShift.push_back(scaleApproximation.shift());
@@ -133,9 +142,13 @@ mlir::LogicalResult getQuantConfig(const Logger&, mlir::Type type, SmallVector<i
         auto qtypeQuantScale = qPerAxisType.getScales();
 
         quantZero.resize(qtypeQuantZp.size());
-        std::transform(qtypeQuantZp.begin(), qtypeQuantZp.end(), quantZero.begin(), [](int64_t val) {
-            return checked_cast<uint8_t>(val);
-        });
+        {
+            const bool isSigned = qPerAxisType.isSigned();
+            std::transform(qtypeQuantZp.begin(), qtypeQuantZp.end(), quantZero.begin(), [isSigned](int64_t val) {
+                if (isSigned) return static_cast<uint8_t>(static_cast<int8_t>(val));
+                return checked_cast<uint8_t>(val);
+            });
+        }
 
         quantMult.resize(qtypeQuantScale.size());
         quantShift.resize(qtypeQuantScale.size());

@@ -479,7 +479,7 @@ vcl_result_t BuildInfo::prepareConfig(const std::string& descOptions) {
 
     /// Update default compilation config options with the new values we parsed from user descriptions
     try {
-        parsedConfig.update(config, intel_npu::OptionMode::CompileTime);
+        parsedConfig.update(config);
     } catch (const std::exception& error) {
         logger->outputError(formatv("Failed to update default config:\n{0}", error.what()));
         return VCL_RESULT_ERROR_INVALID_ARGUMENT;
